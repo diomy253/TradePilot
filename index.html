@@ -3,11 +3,11 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TradePilot</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TradePilot V2</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b1020;color:white;font-family:Arial;padding:16px}
+body{margin:0;padding:16px;background:#0b1020;color:white;font-family:Arial}
 header{text-align:center;padding:20px}
 h1{color:#20d6a0}
 .muted{color:#9aa8bd;font-size:13px}
@@ -27,24 +27,23 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 
 <header>
 <h1>TRADEPILOT</h1>
-<p class="muted">Smart Deriv Trading Hub</p>
+<p class="muted">Smart Deriv Trading Hub V2</p>
 </header>
 
 <div class="card">
-<h3>Deriv Demo Connection</h3>
-<input id="appId" placeholder="New Deriv App ID" inputmode="numeric">
+<h3>Demo Account Connection</h3>
+<input id="appId" placeholder="Deriv App ID" inputmode="numeric">
 <input id="accountId" placeholder="Demo Account ID (DOT...)">
-<input id="pat" type="password" placeholder="Personal Access Token (PAT)">
+<input id="pat" type="password" placeholder="Personal Access Token">
 <button class="green" onclick="connectAccount()">CONNECT DEMO ACCOUNT</button>
 <button class="dark" onclick="disconnectAccount()">DISCONNECT ACCOUNT</button>
 <p class="status" id="accountStatus">Not connected</p>
 </div>
 
 <div class="card">
-<h3>Account Dashboard</h3>
-<p>Balance</p>
+<h3>Account Balance</h3>
 <div class="value" id="balance">--</div>
-<p class="muted" id="currency">Waiting for account connection</p>
+<p class="muted" id="currency">Waiting for connection</p>
 </div>
 
 <div class="card">
@@ -67,7 +66,7 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 <p id="botStatus" class="status">Bot stopped</p>
 <button class="green" onclick="startBot()">START BOT</button>
 <button class="red" onclick="stopBot()">STOP BOT</button>
-<p class="muted">Trading execution is disabled in this version.</p>
+<p class="muted">Automated trading is not enabled yet.</p>
 </div>
 
 <div class="card">
@@ -79,7 +78,7 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 <option>Stay Between</option>
 </select>
 <input id="stake" type="number" value="0.35" min="0.35" step="0.01">
-<p class="muted">Strategy setup only. No real or demo trades are placed.</p>
+<p class="muted">Strategy selection only. No trades are placed.</p>
 </div>
 
 <div class="card">
@@ -91,8 +90,6 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 let accountSocket=null;
 let marketSocket=null;
 let accountConnected=false;
-let botRunning=false;
-let tokenInMemory=null;
 
 function log(message){
  const box=document.getElementById("log");
@@ -106,18 +103,17 @@ async function connectAccount(){
  const accountId=document.getElementById("accountId").value.trim();
  const token=document.getElementById("pat").value.trim();
 
- if(!appId || !accountId || !token){
-  alert("Enter App ID, Demo Account ID and PAT.");
+ if(!appId||!accountId||!token){
+  alert("Enter all three account details.");
   return;
  }
 
  if(!accountId.startsWith("DOT")){
-  alert("For this demo-only version, enter your DOT demo account ID.");
+  alert("Please use a demo account ID beginning with DOT.");
   return;
  }
 
- document.getElementById("accountStatus").innerText=
-  "Requesting secure connection...";
+ document.getElementById("accountStatus").innerText="Authenticating...";
 
  try{
   const response=await fetch(
@@ -127,29 +123,26 @@ async function connectAccount(){
     method:"POST",
     headers:{
      "Authorization":"Bearer "+token,
-     "Deriv-App-ID":appId
+     "Deriv-App-ID":appId,
+     "Content-Type":"application/json"
     }
    }
   );
 
   const result=await response.json();
 
-  if(!response.ok || !result.data || !result.data.url){
-   throw new Error(
-    result.errors?.[0]?.message || "Could not authenticate account."
-   );
+  if(!response.ok||!result.data?.url){
+   throw new Error(result.errors?.[0]?.message||"Authentication failed");
   }
 
-  tokenInMemory=token;
   document.getElementById("pat").value="";
 
   accountSocket=new WebSocket(result.data.url);
 
   accountSocket.onopen=()=>{
    accountConnected=true;
-   document.getElementById("accountStatus").innerText=
-    "Connected: DEMO ACCOUNT";
-   log("Demo account authenticated.");
+   document.getElementById("accountStatus").innerText="DEMO CONNECTED";
+   log("Demo account connected.");
 
    accountSocket.send(JSON.stringify({
     balance:1,
@@ -162,7 +155,7 @@ async function connectAccount(){
    const data=JSON.parse(event.data);
 
    if(data.error){
-    log("Account error: "+data.error.message);
+    log("Error: "+data.error.message);
     return;
    }
 
@@ -172,23 +165,21 @@ async function connectAccount(){
 
     document.getElementById("currency").innerText=
      data.balance.currency+" | "+accountId;
-    log("Demo balance updated.");
+    log("Balance updated.");
    }
   };
 
   accountSocket.onerror=()=>{
-   log("Account WebSocket error.");
+   log("Account connection error.");
   };
 
   accountSocket.onclose=()=>{
    accountConnected=false;
-   document.getElementById("accountStatus").innerText=
-    "Account disconnected";
+   document.getElementById("accountStatus").innerText="Disconnected";
   };
 
  }catch(error){
-  document.getElementById("accountStatus").innerText=
-   "Connection failed";
+  document.getElementById("accountStatus").innerText="Connection failed";
   log(error.message);
  }
 }
@@ -198,15 +189,10 @@ function disconnectAccount(){
   accountSocket.close();
   accountSocket=null;
  }
-
- tokenInMemory=null;
  accountConnected=false;
-
  document.getElementById("balance").innerText="--";
- document.getElementById("currency").innerText=
-  "Waiting for account connection";
- document.getElementById("accountStatus").innerText=
-  "Not connected";
+ document.getElementById("currency").innerText="Waiting for connection";
+ document.getElementById("accountStatus").innerText="Not connected";
 }
 
 function connectMarket(){
@@ -219,12 +205,12 @@ function connectMarket(){
  );
 
  marketSocket.onopen=()=>{
-  log("Public market connection opened.");
   marketSocket.send(JSON.stringify({
    ticks:symbol,
    subscribe:1,
    req_id:20
   }));
+  log("Market connected.");
  };
 
  marketSocket.onmessage=(event)=>{
@@ -238,14 +224,11 @@ function connectMarket(){
   if(data.msg_type==="tick"){
    document.getElementById("price").innerText=
     Number(data.tick.quote).toFixed(2);
-   document.getElementById("marketName").innerText=
-    data.tick.symbol;
+   document.getElementById("marketName").innerText=data.tick.symbol;
   }
  };
 
- marketSocket.onerror=()=>{
-  log("Market connection error.");
- };
+ marketSocket.onerror=()=>log("Market connection error.");
 }
 
 function disconnectMarket(){
@@ -261,19 +244,16 @@ function startBot(){
   alert("Connect your demo account first.");
   return;
  }
- if(!marketSocket || marketSocket.readyState!==WebSocket.OPEN){
+ if(!marketSocket||marketSocket.readyState!==WebSocket.OPEN){
   alert("Connect the market first.");
   return;
  }
-
- botRunning=true;
  document.getElementById("botStatus").innerText=
-  "Framework active - automatic trading disabled";
- log("Bot framework activated. No trades placed.");
+  "Framework active - trading disabled";
+ log("Framework started. No trades placed.");
 }
 
 function stopBot(){
- botRunning=false;
  document.getElementById("botStatus").innerText="Bot stopped";
  log("Bot stopped.");
 }
