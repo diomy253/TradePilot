@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TradePilot V2</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:16px;background:#0b1020;color:white;font-family:Arial}
@@ -23,6 +24,7 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 .status{color:#ffc65b}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -32,11 +34,16 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 
 <div class="card">
 <h3>Demo Account Connection</h3>
+
 <input id="appId" placeholder="Deriv App ID" inputmode="numeric">
-<input id="accountId" placeholder="Demo Account ID (DOT...)">
+
+<input id="accountId" placeholder="Demo Account ID (VRTC...)">
+
 <input id="pat" type="password" placeholder="Personal Access Token">
+
 <button class="green" onclick="connectAccount()">CONNECT DEMO ACCOUNT</button>
 <button class="dark" onclick="disconnectAccount()">DISCONNECT ACCOUNT</button>
+
 <p class="status" id="accountStatus">Not connected</p>
 </div>
 
@@ -48,6 +55,7 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 
 <div class="card">
 <h3>Live Market Monitor</h3>
+
 <select id="market">
 <option value="1HZ100V">Volatility 100 (1s)</option>
 <option value="R_100">Volatility 100</option>
@@ -55,8 +63,10 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 <option value="R_50">Volatility 50</option>
 <option value="R_25">Volatility 25</option>
 </select>
+
 <div class="price" id="price">--</div>
 <p class="muted" id="marketName">Waiting for market</p>
+
 <button class="green" onclick="connectMarket()">CONNECT MARKET</button>
 <button class="dark" onclick="disconnectMarket()">DISCONNECT MARKET</button>
 </div>
@@ -64,20 +74,25 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 <div class="card">
 <h3>Trading Bot</h3>
 <p id="botStatus" class="status">Bot stopped</p>
+
 <button class="green" onclick="startBot()">START BOT</button>
 <button class="red" onclick="stopBot()">STOP BOT</button>
+
 <p class="muted">Automated trading is not enabled yet.</p>
 </div>
 
 <div class="card">
 <h3>Strategy Centre</h3>
+
 <select id="strategy">
 <option>Over / Under</option>
 <option>Even / Odd</option>
 <option>Rise / Fall</option>
 <option>Stay Between</option>
 </select>
+
 <input id="stake" type="number" value="0.35" min="0.35" step="0.01">
+
 <p class="muted">Strategy selection only. No trades are placed.</p>
 </div>
 
@@ -87,6 +102,7 @@ button{width:100%;padding:14px;border:0;border-radius:9px;margin:6px 0;font-weig
 </div>
 
 <script>
+
 let accountSocket=null;
 let marketSocket=null;
 let accountConnected=false;
@@ -97,6 +113,7 @@ function log(message){
 }
 
 async function connectAccount(){
+
  disconnectAccount();
 
  const appId=document.getElementById("appId").value.trim();
@@ -108,14 +125,16 @@ async function connectAccount(){
   return;
  }
 
- if(!accountId.startsWith("DOT")){
-  alert("Please use a demo account ID beginning with DOT.");
+ // DEMO ACCOUNT VALIDATION
+ if(!accountId.toUpperCase().startsWith("VRTC")){
+  alert("Please use a Deriv demo account ID beginning with VRTC.");
   return;
  }
 
  document.getElementById("accountStatus").innerText="Authenticating...";
 
  try{
+
   const response=await fetch(
    "https://api.derivws.com/trading/v1/options/accounts/"+
    encodeURIComponent(accountId)+"/otp",
@@ -140,8 +159,11 @@ async function connectAccount(){
   accountSocket=new WebSocket(result.data.url);
 
   accountSocket.onopen=()=>{
+
    accountConnected=true;
+
    document.getElementById("accountStatus").innerText="DEMO CONNECTED";
+
    log("Demo account connected.");
 
    accountSocket.send(JSON.stringify({
@@ -149,9 +171,11 @@ async function connectAccount(){
     subscribe:1,
     req_id:10
    }));
+
   };
 
   accountSocket.onmessage=(event)=>{
+
    const data=JSON.parse(event.data);
 
    if(data.error){
@@ -160,13 +184,17 @@ async function connectAccount(){
    }
 
    if(data.msg_type==="balance"){
+
     document.getElementById("balance").innerText=
      Number(data.balance.balance).toFixed(2);
 
     document.getElementById("currency").innerText=
      data.balance.currency+" | "+accountId;
+
     log("Balance updated.");
+
    }
+
   };
 
   accountSocket.onerror=()=>{
@@ -179,23 +207,36 @@ async function connectAccount(){
   };
 
  }catch(error){
+
   document.getElementById("accountStatus").innerText="Connection failed";
+
   log(error.message);
+
+  alert("Connection failed: "+error.message);
+
  }
+
 }
 
 function disconnectAccount(){
+
  if(accountSocket){
   accountSocket.close();
   accountSocket=null;
  }
+
  accountConnected=false;
+
  document.getElementById("balance").innerText="--";
+
  document.getElementById("currency").innerText="Waiting for connection";
+
  document.getElementById("accountStatus").innerText="Not connected";
+
 }
 
 function connectMarket(){
+
  disconnectMarket();
 
  const symbol=document.getElementById("market").value;
@@ -205,15 +246,19 @@ function connectMarket(){
  );
 
  marketSocket.onopen=()=>{
+
   marketSocket.send(JSON.stringify({
    ticks:symbol,
    subscribe:1,
    req_id:20
   }));
+
   log("Market connected.");
+
  };
 
  marketSocket.onmessage=(event)=>{
+
   const data=JSON.parse(event.data);
 
   if(data.error){
@@ -222,41 +267,63 @@ function connectMarket(){
   }
 
   if(data.msg_type==="tick"){
+
    document.getElementById("price").innerText=
     Number(data.tick.quote).toFixed(2);
+
    document.getElementById("marketName").innerText=data.tick.symbol;
+
   }
+
  };
 
- marketSocket.onerror=()=>log("Market connection error.");
+ marketSocket.onerror=()=>{
+  log("Market connection error.");
+ };
+
 }
 
 function disconnectMarket(){
+
  if(marketSocket){
   marketSocket.close();
   marketSocket=null;
  }
+
  document.getElementById("marketName").innerText="Disconnected";
+
+ document.getElementById("price").innerText="--";
+
 }
 
 function startBot(){
+
  if(!accountConnected){
   alert("Connect your demo account first.");
   return;
  }
+
  if(!marketSocket||marketSocket.readyState!==WebSocket.OPEN){
   alert("Connect the market first.");
   return;
  }
+
  document.getElementById("botStatus").innerText=
   "Framework active - trading disabled";
+
  log("Framework started. No trades placed.");
+
 }
 
 function stopBot(){
+
  document.getElementById("botStatus").innerText="Bot stopped";
+
  log("Bot stopped.");
+
 }
+
 </script>
+
 </body>
 </html>
