@@ -1,45 +1,577 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradePilot V4</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#08111f;color:#fff;font-family:Arial;padding:14px}
+header{text-align:center;padding:15px}
+h1{color:#20d6a0;margin:5px}
+h3{color:#20d6a0}
+p{color:#aab8ce;font-size:13px}
+.card{background:#14233b;padding:16px;border-radius:13px;margin:13px 0;border:1px solid #293c59}
+input,select{width:100%;padding:13px;margin:7px 0;background:#091629;color:white;border:1px solid #40516d;border-radius:8px}
+button{width:100%;padding:13px;margin:5px 0;border:0;border-radius:8px;font-weight:bold}
+.green{background:#20d6a0;color:#06170f}
+.red{background:#e94c60;color:white}
+.dark{background:#354765;color:white}
+.price{font-size:28px;color:#20d6a0;font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.stat{background:#091629;padding:12px;border-radius:9px}
+.value{font-size:21px;font-weight:bold}
+.small{font-size:12px;color:#aab8ce}
+#log{max-height:180px;overflow:auto;white-space:pre-line;font-size:12px}
+#history{white-space:pre-line;font-size:12px}
+.status{color:#ffc65b}
+</style>
+</head>
+<body>
+
+<header>
+<h1>TRADEPILOT</h1>
+<p>DERIV MULTI-MARKET TRADING PLATFORM</p>
+</header>
+
+<div class="card">
+<h3>Deriv Demo Account</h3>
+<input id="appId" placeholder="Your Deriv App ID" inputmode="numeric">
+<input id="token" type="password" placeholder="Demo API token">
+<button class="green" onclick="connect()">CONNECT DEMO ACCOUNT</button>
+<button class="dark" onclick="disconnect()">DISCONNECT</button>
+<p id="accountStatus" class="status">Not connected</p>
+<div class="grid">
+<div class="stat">
+<p>Account</p>
+<div class="value" id="account">--</div>
+</div>
+<div class="stat">
+<p>Balance</p>
+<div class="value" id="balance">--</div>
+</div>
+</div>
+</div>
+
+<div class="card">
+<h3>All Available Markets</h3>
+<input id="search" placeholder="Search market or volatility..." oninput="filterMarkets()">
+<select id="market"></select>
+<button class="green" onclick="connectMarket()">LOAD LIVE PRICE</button>
+<p id="marketStatus">Waiting for markets...</p>
+<div class="price" id="price">--</div>
+<p id="marketName">No market selected</p>
+</div>
+
+<div class="card">
+<h3>Live Digit Analysis</h3>
+<div class="grid">
+<div class="stat">
+<p>Last Digit</p>
+<div class="value" id="digit">--</div>
+</div>
+<div class="stat">
+<p>Direction</p>
+<div class="value" id="direction">--</div>
+</div>
+<div class="stat">
+<p>Even</p>
+<div class="value" id="even">0</div>
+</div>
+<div class="stat">
+<p>Odd</p>
+<div class="value" id="odd">0</div>
+</div>
+</div>
+<p id="digitInfo">Waiting for ticks...</p>
+</div>
+
+<div class="card">
+<h3>Bot Centre</h3>
+<label class="small">Trading contract</label>
+<select id="contract">
+<option value="DIGITOVER">Over</option>
+<option value="DIGITUNDER">Under</option>
+<option value="DIGITEVEN">Even</option>
+<option value="DIGITODD">Odd</option>
+<option value="DIGITMATCH">Matches</option>
+<option value="DIGITDIFF">Differs</option>
+<option value="CALL">Rise</option>
+<option value="PUT">Fall</option>
+</select>
+
+<label class="small">Stake (USD)</label>
+<input id="stake" type="number" value="0.35" min="0.35" max="100" step="0.01">
+
+<label class="small">Duration</label>
+<select id="duration">
+<option value="1">1 Tick</option>
+<option value="2">2 Ticks</option>
+<option value="3">3 Ticks</option>
+<option value="5">5 Ticks</option>
+<option value="10">10 Ticks</option>
+</select>
+
+<label class="small">Digit barrier</label>
+<select id="barrier">
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5" selected>5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+</select>
+
+<div class="grid">
+<div>
+<label class="small">Take profit ($)</label>
+<input id="tp" type="number" value="2" min="0.01">
+</div>
+<div>
+<label class="small">Stop loss ($)</label>
+<input id="sl" type="number" value="2" min="0.01">
+</div>
+</div>
+
+<button class="green" onclick="manualTrade()">PLACE DEMO TRADE</button>
+<button class="green" onclick="startBot()">START BOT</button>
+<button class="red" onclick="stopBot()">STOP BOT</button>
+<button class="red" onclick="disconnect()">EMERGENCY DISCONNECT</button>
+<p id="botStatus" class="status">Bot stopped</p>
+</div>
+
+<div class="card">
+<h3>Trading Statistics</h3>
+<div class="grid">
+<div class="stat"><p>Total trades</p><div class="value" id="total">0</div></div>
+<div class="stat"><p>Wins</p><div class="value" id="wins">0</div></div>
+<div class="stat"><p>Losses</p><div class="value" id="losses">0</div></div>
+<div class="stat"><p>Net profit</p><div class="value" id="net">0.00</div></div>
+</div>
+</div>
+
+<div class="card">
+<h3>Trade History</h3>
+<div id="history">No trades yet.</div>
+</div>
+
+<div class="card">
+<h3>Activity Log</h3>
+<div id="log">TradePilot V4 ready.</div>
+</div>
+
+<script>
+let ws=null;
+let connected=false;
+let bot=false;
+let busy=false;
+let contractId=null;
+let symbols=[];
+let pending={};
+let req=0;
+let lastPrice=null;
+let digits=[];
+let trades=0,wins=0,losses=0,net=0;
+let currency="USD";
+let history=[];
+let lastBotTime=0;
+let tickSubscription=null;
+
+const $=id=>document.getElementById(id);
+
+function log(s){
+ $("log").innerText=new Date().toLocaleTimeString()+" "+s+"\n"+$("log").innerText;
+}
+
+function request(data){
+ return new Promise((resolve,reject)=>{
+  if(!ws||ws.readyState!==WebSocket.OPEN){
+   reject(Error("Deriv connection unavailable"));
+   return;
+  }
+  const id=++req;
+  data.req_id=id;
+  const timer=setTimeout(()=>{
+   delete pending[id];
+   reject(Error("Deriv request timed out"));
+  },15000);
+  pending[id]={resolve,reject,timer};
+  ws.send(JSON.stringify(data));
+ });
+}
+
+function response(data){
+ if(data.req_id&&pending[data.req_id]){
+  const p=pending[data.req_id];
+  clearTimeout(p.timer);
+  delete pending[data.req_id];
+  if(data.error)p.reject(Error(data.error.message));
+  else p.resolve(data);
+ }
+}
+
+function connect(){
+ disconnect();
+
+ const app=$("appId").value.trim();
+ const token=$("token").value.trim();
+
+ if(!app||!token){
+  alert("Enter your App ID and demo API token.");
+  return;
+ }
+
+ $("accountStatus").innerText="Connecting...";
+
+ try{
+  ws=new WebSocket(
+   "wss://ws.derivws.com/websockets/v3?app_id="+encodeURIComponent(app)
+  );
+
+  ws.onopen=async()=>{
+   try{
+    const result=await request({authorize:token});
+    const login=result.authorize.loginid||"";
+    if(!login.startsWith("VRTC")){
+     ws.close();
+     $("accountStatus").innerText="Real account rejected";
+     alert("Only demo accounts are allowed in TradePilot V4.");
+     return;
+    }
+
+    connected=true;
+    currency=result.authorize.currency||"USD";
+    $("account").innerText=login;
+    $("accountStatus").innerText="DEMO CONNECTED";
+    $("token").value="";
+    log("Demo account connected.");
+
+    await request({balance:1,subscribe:1});
+    await loadMarkets();
+   }catch(e){
+    $("accountStatus").innerText="Connection failed";
+    log(e.message);
+   }
+  };
+
+  ws.onmessage=event=>{
+   const d=JSON.parse(event.data);
+   response(d);
+
+   if(d.error){
+    log(d.error.message);
+    return;
+   }
+
+   if(d.msg_type==="active_symbols"){
+    symbols=d.active_symbols||[];
+    renderMarkets();
+   }
+
+   if(d.msg_type==="tick"){
+    showTick(d.tick);
+   }
+
+   if(d.msg_type==="balance"){
+    $("balance").innerText=
+     Number(d.balance.balance).toFixed(2)+" "+d.balance.currency;
+   }
+
+   if(d.msg_type==="proposal_open_contract"){
+    if(d.proposal_open_contract.is_sold){
+     settle(d.proposal_open_contract);
+    }
+   }
+  };
+
+  ws.onclose=()=>{
+   connected=false;
+   stopBot();
+   $("accountStatus").innerText="Disconnected";
+  };
+
+  ws.onerror=()=>log("Connection error. Check your internet.");
+ }catch(e){
+  log(e.message);
+ }
+}
+
+function disconnect(){
+ stopBot();
+ if(ws){
+  ws.onclose=null;
+  ws.close();
+  ws=null;
+ }
+ connected=false;
+ busy=false;
+ contractId=null;
+ $("account").innerText="--";
+ $("balance").innerText="--";
+ $("accountStatus").innerText="Disconnected";
+ $("price").innerText="--";
+ $("marketName").innerText="No market selected";
+ log("Disconnected.");
+}
+
+async function loadMarkets(){
+ try{
+  const r=await request({active_symbols:"full"});
+  symbols=r.active_symbols||[];
+  renderMarkets();
+ }catch(e){
+  log("Market loading: "+e.message);
+ }
+}
+
 function renderMarkets(){
- const select=el("market");
+ const select=$("market");
  select.innerHTML="";
 
- const names={
-  forex:"Forex",
-  commodities:"Commodities",
-  metals:"Metals",
-  synthetic_index:"Derived",
-  indices:"Stock Indices",
-  cryptocurrency:"Cryptocurrencies",
-  stocks:"Stocks",
-  basket_index:"Baskets",
-  energy:"Energy",
-  agricultural:"Agricultural"
- };
-
- const symbols=activeSymbols.filter(m=>
-  (m.underlying_symbol||m.symbol)&&
-  (m.underlying_symbol_name||m.display_name)
+ const valid=symbols.filter(m=>
+  m.symbol&&m.display_name
  );
 
- symbols.sort((a,b)=>
-  (a.underlying_symbol_name||a.display_name)
-  .localeCompare(b.underlying_symbol_name||b.display_name)
+ valid.sort((a,b)=>
+  a.display_name.localeCompare(b.display_name)
  );
 
- symbols.forEach(m=>{
-  const symbol=m.underlying_symbol||m.symbol;
-  const name=m.underlying_symbol_name||m.display_name;
-  const market=names[m.market]||m.market||"Other";
-  const subgroup=m.submarket||"General";
-
-  const option=document.createElement("option");
-  option.value=symbol;
-  option.textContent=
-   market+" — "+subgroup.replace(/_/g," ")+" — "+name;
-
-  select.appendChild(option);
+ valid.forEach(m=>{
+  const o=document.createElement("option");
+  o.value=m.symbol;
+  o.textContent=
+   (m.market_display_name||m.market||"Other")+
+   " — "+(m.submarket_display_name||m.submarket||"General")+
+   " — "+m.display_name+" ("+m.symbol+")";
+  select.appendChild(o);
  });
 
- el("marketStatus").innerText=
-  symbols.length+" valid trading instruments loaded.";
+ $("marketStatus").innerText=
+  valid.length+" available instruments loaded.";
 }
+
+function filterMarkets(){
+ const q=$("search").value.toLowerCase();
+ Array.from($("market").options).forEach(o=>{
+  o.hidden=!o.text.toLowerCase().includes(q);
+ });
+}
+
+async function connectMarket(){
+ if(!connected){
+  alert("Connect your demo account first.");
+  return;
+ }
+ if(!$("market").value){
+  alert("Select a market.");
+  return;
+ }
+
+ try{
+  if(tickSubscription){
+   await request({forget:tickSubscription});
+   tickSubscription=null;
+  }
+
+  const r=await request({
+   ticks:$("market").value,
+   subscribe:1
+  });
+
+  if(r.subscription)tickSubscription=r.subscription.id;
+  $("marketName").innerText=
+   $("market").selectedOptions[0].text;
+  log("Live market connected.");
+ }catch(e){
+  log(e.message);
+  alert(e.message);
+ }
+}
+
+function showTick(t){
+ const price=Number(t.quote);
+ const formatted=price.toFixed(Number(t.pip_size)||2);
+ $("price").innerText=formatted;
+
+ const digit=Number(formatted.replace(".","").slice(-1));
+ digits.push(digit);
+ if(digits.length>100)digits.shift();
+
+ $("digit").innerText=digit;
+ const ev=digits.filter(x=>x%2===0).length;
+ $("even").innerText=ev;
+ $("odd").innerText=digits.length-ev;
+ $("digitInfo").innerText=
+  "Ticks: "+digits.length+" | Even: "+ev+
+  " | Odd: "+(digits.length-ev);
+
+ if(lastPrice!==null){
+  $("direction").innerText=
+   price>lastPrice?"RISE":price<lastPrice?"FALL":"FLAT";
+ }
+ lastPrice=price;
+
+ if(bot)botSignal(digit);
+}
+
+function settings(){
+ const s=Number($("stake").value);
+ if(!connected)throw Error("Connect demo account first.");
+ if(!tickSubscription)throw Error("Load a live market first.");
+ if(!Number.isFinite(s)||s<0.35||s>100)
+  throw Error("Stake must be between $0.35 and $100.");
+ return {
+  symbol:$("market").value,
+  type:$("contract").value,
+  stake:s,
+  duration:Number($("duration").value),
+  barrier:Number($("barrier").value)
+ };
+}
+
+async function placeTrade(){
+ if(busy||contractId)return;
+ const s=settings();
+ busy=true;
+
+ try{
+  const proposal={
+   proposal:1,
+   amount:s.stake,
+   basis:"stake",
+   contract_type:s.type,
+   currency:currency,
+   duration:s.duration,
+   duration_unit:"t",
+   symbol:s.symbol
+  };
+
+  if(["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(s.type)){
+   proposal.barrier=s.barrier;
+  }
+
+  const p=await request(proposal);
+  if(!p.proposal?.id)throw Error("No proposal received.");
+
+  const b=await request({
+   buy:p.proposal.id,
+   price:Number(p.proposal.ask_price)
+  });
+
+  if(!b.buy?.contract_id)throw Error("Purchase failed.");
+
+  contractId=b.buy.contract_id;
+  trades++;
+  updateStats();
+
+  await request({
+   proposal_open_contract:1,
+   contract_id:contractId,
+   subscribe:1
+  });
+
+  log("Trade opened: "+s.type+" on "+s.symbol);
+  $("botStatus").innerText="Contract active: "+contractId;
+ }catch(e){
+  log("Trade failed: "+e.message);
+  busy=false;
+ }
+}
+
+function manualTrade(){
+ try{
+  placeTrade();
+ }catch(e){
+  alert(e.message);
+ }
+}
+
+function botSignal(digit){
+ if(!bot||busy||contractId)return;
+ if(Date.now()-lastBotTime<10000)return;
+
+ const type=$("contract").value;
+ const barrier=Number($("barrier").value);
+ let signal=false;
+
+ if(type==="DIGITOVER")signal=digit<barrier;
+ if(type==="DIGITUNDER")signal=digit>barrier;
+ if(type==="DIGITEVEN")signal=digit%2===0;
+ if(type==="DIGITODD")signal=digit%2!==0;
+ if(type==="DIGITMATCH")signal=digit===barrier;
+ if(type==="DIGITDIFF")signal=digit!==barrier;
+
+ if(signal){
+  lastBotTime=Date.now();
+  placeTrade().catch(e=>log(e.message));
+ }
+}
+
+function startBot(){
+ try{
+  settings();
+  if(!["DIGITOVER","DIGITUNDER","DIGITEVEN","DIGITODD","DIGITMATCH","DIGITDIFF"].includes($("contract").value)){
+   alert("Automatic mode currently supports digit contracts only.");
+   return;
+  }
+  bot=true;
+  $("botStatus").innerText="DEMO BOT RUNNING";
+  log("Demo bot started.");
+ }catch(e){
+  alert(e.message);
+ }
+}
+
+function stopBot(){
+ bot=false;
+ $("botStatus").innerText="Bot stopped";
+ log("Bot stopped. Existing contracts remain open until settlement.");
+}
+
+function settle(c){
+ if(!contractId||String(c.contract_id)!==String(contractId))return;
+
+ const result=Number(c.profit||0);
+ net+=result;
+ if(result>0)wins++;
+ else losses++;
+
+ history.unshift(
+  c.contract_type+" | "+Number(c.buy_price).toFixed(2)+
+  " | Result: "+result.toFixed(2)
+ );
+ history=history.slice(0,30);
+ $("history").innerText=history.join("\n");
+
+ contractId=null;
+ busy=false;
+ updateStats();
+ log("Contract settled. P/L: "+result.toFixed(2));
+
+ const tp=Number($("tp").value);
+ const sl=Number($("sl").value);
+
+ if(tp>0&&net>=tp){
+  stopBot();
+  log("Take profit reached.");
+ }
+ if(sl>0&&net<=-sl){
+  stopBot();
+  log("Stop loss reached.");
+ }
+}
+
+function updateStats(){
+ $("total").innerText=trades;
+ $("wins").innerText=wins;
+ $("losses").innerText=losses;
+ $("net").innerText=net.toFixed(2)+" "+currency;
+}
+
+loadMarkets();
+</script>
+</body>
+                                      </html>
+                                      
